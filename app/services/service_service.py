@@ -1,3 +1,4 @@
+from app.monitoring import checker
 from app.repositories import service_repository
 
 
@@ -51,3 +52,15 @@ def delete_service(id: int):
         raise ServiceNotFoundError("Service with this id not found")
 
     return service_repository.delete_by_id(id)
+
+
+async def check_service(id: int):
+    existing_service = service_repository.get_by_id(id)
+
+    if existing_service is None:
+        raise ServiceNotFoundError("Service with this id not found")
+
+    result = {"service_id": id}
+    result.update(await checker.check_service(existing_service["url"]))
+
+    return result

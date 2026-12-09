@@ -1,6 +1,11 @@
 from fastapi import APIRouter, HTTPException, status
 
-from app.schemas.service import ServiceCreate, ServiceResponse, ServiceUpdate
+from app.schemas.service import (
+    ServiceCheck,
+    ServiceCreate,
+    ServiceResponse,
+    ServiceUpdate,
+)
 from app.services import service_service
 
 router = APIRouter(prefix="/services", tags=["Services"])
@@ -60,6 +65,18 @@ def update_service(id: int, data: ServiceUpdate):
 def delete_service(id: int):
     try:
         service_service.delete_service(id)
+    except service_service.ServiceNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Service with this id not found",
+        )
+
+
+@router.post("/{id}/check", response_model=ServiceCheck, status_code=status.HTTP_200_OK)
+async def check_service(id: int):
+    try:
+        result = await service_service.check_service(id)
+        return result
     except service_service.ServiceNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

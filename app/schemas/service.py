@@ -17,3 +17,11 @@ class ServiceResponse(BaseModel):
     id: int
     name: str
     url: HttpUrl
+
+
+class ServiceCheck(BaseModel):
+    service_id: int
+    is_up: bool
+    status_code: int | None
+    response_time_ms: float
+    error: str | None
