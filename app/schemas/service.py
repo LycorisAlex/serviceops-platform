@@ -6,17 +6,20 @@ from pydantic import BaseModel, HttpUrl, StringConstraints
 class ServiceCreate(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     url: HttpUrl
+    monitoring_enabled: bool = False
 
 
 class ServiceUpdate(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     url: HttpUrl
+    monitoring_enabled: bool
 
 
 class ServiceResponse(BaseModel):
     id: int
     name: str
     url: HttpUrl
+    monitoring_enabled: bool
 
 
 class ServiceCheck(BaseModel):

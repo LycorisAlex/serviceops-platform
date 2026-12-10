@@ -20,7 +20,7 @@ def create_service(data: ServiceCreate):
     try:
         return service_service.create_service(
             name=data.name,
-            url=str(data.url),
+            url=str(data.url), monitoring_enabled=data.monitoring_enabled,
         )
     except service_service.ServiceAlreadyExistsError:
         raise HTTPException(
@@ -48,7 +48,7 @@ def get_service(id: int):
 @router.put("/{id}", response_model=ServiceResponse, status_code=status.HTTP_200_OK)
 def update_service(id: int, data: ServiceUpdate):
     try:
-        return service_service.update_service(id, name=data.name, url=str(data.url))
+        return service_service.update_service(id, name=data.name, url=str(data.url), monitoring_enabled=data.monitoring_enabled)
     except service_service.ServiceNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

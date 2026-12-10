@@ -1,8 +1,27 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.routers.services import router as services_router
+from app.workers.monitor_worker import auto_monitoring
 
-app = FastAPI(title="ServiceOps Platform API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("Task started")
+    task = asyncio.create_task(auto_monitoring())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            print("Task stopped")
+
+
+app = FastAPI(title="ServiceOps Platform API", lifespan=lifespan)
 
 app.include_router(services_router)
 

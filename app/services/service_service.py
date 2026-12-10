@@ -10,13 +10,13 @@ class ServiceNotFoundError(Exception):
     pass
 
 
-def create_service(name: str, url: str):
+def create_service(name: str, url: str, monitoring_enabled: bool):
     existing_service = service_repository.get_by_url(url)
 
     if existing_service is not None:
         raise ServiceAlreadyExistsError("Service with this URL already exists")
 
-    return service_repository.create(name, url)
+    return service_repository.create(name, url, monitoring_enabled)
 
 
 def get_services():
@@ -32,7 +32,7 @@ def get_service(id: int):
     return existing_service
 
 
-def update_service(id: int, name: str, url: str):
+def update_service(id: int, name: str, url: str, monitoring_enabled: bool):
     existing_service = service_repository.get_by_id(id)
     url_owner = service_repository.get_by_url(url)
 
@@ -42,7 +42,7 @@ def update_service(id: int, name: str, url: str):
     if (url_owner is not None) and (url_owner["id"] != id):
         raise ServiceAlreadyExistsError("Service with this URL already exists")
 
-    return service_repository.update_by_id(id, name, url)
+    return service_repository.update_by_id(id, name, url, monitoring_enabled)
 
 
 def delete_service(id: int):
