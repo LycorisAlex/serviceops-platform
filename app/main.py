@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.database import engine
 from app.routers.services import router as services_router
 from app.workers.monitor_worker import auto_monitoring
 
@@ -19,6 +20,8 @@ async def lifespan(app: FastAPI):
             await task
         except asyncio.CancelledError:
             print("Task stopped")
+        finally:
+            await engine.dispose()
 
 
 app = FastAPI(title="ServiceOps Platform API", lifespan=lifespan)

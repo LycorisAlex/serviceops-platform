@@ -16,12 +16,14 @@ router = APIRouter(prefix="/services", tags=["Services"])
     response_model=ServiceResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def create_service(data: ServiceCreate):
+async def create_service(data: ServiceCreate):
     try:
-        return service_service.create_service(
+        result = await service_service.create_service(
             name=data.name,
-            url=str(data.url), monitoring_enabled=data.monitoring_enabled,
+            url=str(data.url),
+            monitoring_enabled=data.monitoring_enabled,
         )
+        return result
     except service_service.ServiceAlreadyExistsError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -30,14 +32,16 @@ def create_service(data: ServiceCreate):
 
 
 @router.get("", response_model=list[ServiceResponse], status_code=status.HTTP_200_OK)
-def get_services():
-    return service_service.get_services()
+async def get_services():
+    result = await service_service.get_services()
+    return result
 
 
 @router.get("/{id}", response_model=ServiceResponse, status_code=status.HTTP_200_OK)
-def get_service(id: int):
+async def get_service(id: int):
     try:
-        return service_service.get_service(id)
+        result = await service_service.get_service(id)
+        return result
     except service_service.ServiceNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -46,9 +50,15 @@ def get_service(id: int):
 
 
 @router.put("/{id}", response_model=ServiceResponse, status_code=status.HTTP_200_OK)
-def update_service(id: int, data: ServiceUpdate):
+async def update_service(id: int, data: ServiceUpdate):
     try:
-        return service_service.update_service(id, name=data.name, url=str(data.url), monitoring_enabled=data.monitoring_enabled)
+        result = await service_service.update_service(
+            id,
+            name=data.name,
+            url=str(data.url),
+            monitoring_enabled=data.monitoring_enabled,
+        )
+        return result
     except service_service.ServiceNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -62,9 +72,9 @@ def update_service(id: int, data: ServiceUpdate):
 
 
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_service(id: int):
+async def delete_service(id: int):
     try:
-        service_service.delete_service(id)
+        await service_service.delete_service(id)
     except service_service.ServiceNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

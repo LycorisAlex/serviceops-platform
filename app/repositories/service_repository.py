@@ -1,60 +1,60 @@
-service_storage = {}
-next_id = 1
+from sqlalchemy import insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.service import Service
 
 
-def get_by_url(url: str):
-    for service in service_storage.values():
-        if service["url"] == url:
-            return service
-
-    return None
+async def get_by_url(session: AsyncSession, url: str) -> Service | None:
+    stmt = select(Service).where(Service.url == url)
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
 
 
-def get_by_id(id: int):
-    return service_storage.get(id)
+async def get_by_id(session: AsyncSession, id: int) -> Service | None:
+    result = await session.get(Service, id)
+    return result
 
 
-def create(name: str, url: str, monitoring_enabled: bool):
-    global next_id
-
-    service = {
-        "id": next_id,
-        "name": name,
-        "url": url,
-        "monitoring_enabled": monitoring_enabled,
-    }
-
-    service_storage[next_id] = service
-    next_id += 1
-
-    return service
+async def create(
+    session: AsyncSession, name: str, url: str, monitoring_enabled: bool
+) -> Service:
+    stmt = (
+        insert(Service)
+        .values(name=name, url=url, monitoring_enabled=monitoring_enabled)
+        .returning(Service)
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one()
 
 
-def get_all():
-    return list(service_storage.values())
+async def get_all(session: AsyncSession) -> list[Service]:
+    stmt = select(Service)
+    result = await session.execute(stmt)
+    return list(result.scalars().all())
 
 
-def update_by_id(id: int, name: str, url: str, monitoring_enabled: bool):
-
-    service = {
-        "id": id,
-        "name": name,
-        "url": url,
-        "monitoring_enabled": monitoring_enabled,
-    }
-
-    service_storage[id] = service
-    return service
-
-
-def delete_by_id(id: int):
-    return service_storage.pop(id)
+async def update_by_id(
+    session: AsyncSession, id: int, name: str, url: str, monitoring_enabled: bool
+) -> Service | None:
+    stmt = (
+        update(Service)
+        .where(Service.id == id)
+        .values(name=name, url=url, monitoring_enabled=monitoring_enabled)
+    ).returning(Service)
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
 
 
-def get_monitored_services():
-    monitored_services = []
-    for service in service_storage.values():
-        if service["monitoring_enabled"]:
-            monitored_services.append(service)
+async def delete_by_id(session: AsyncSession, id: int) -> Service | None:
+    get_service = await session.get(Service, id)
+    if get_service is None:
+        return None
+    await session.delete(get_service)
+    await session.flush()
+    return get_service
 
-    return monitored_services
+
+async def get_monitored_services(session: AsyncSession) -> list[Service]:
+    stmt = select(Service).where(Service.monitoring_enabled.is_(True))
+    result = await session.execute(stmt)
+    return list(result.scalars().all())

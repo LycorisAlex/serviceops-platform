@@ -1,3 +1,6 @@
+from sqlalchemy.exc import IntegrityError
+
+from app.database import async_session
 from app.monitoring import checker
 from app.repositories import service_repository
 
@@ -10,57 +13,99 @@ class ServiceNotFoundError(Exception):
     pass
 
 
-def create_service(name: str, url: str, monitoring_enabled: bool):
-    existing_service = service_repository.get_by_url(url)
+async def create_service(name: str, url: str, monitoring_enabled: bool):
+    try:
+        async with async_session() as session, session.begin():
+            existing_service = await service_repository.get_by_url(session, url)
 
-    if existing_service is not None:
-        raise ServiceAlreadyExistsError("Service with this URL already exists")
+            if existing_service is not None:
+                raise ServiceAlreadyExistsError("Service with this URL already exists")
 
-    return service_repository.create(name, url, monitoring_enabled)
+            return await service_repository.create(
+                session, name, url, monitoring_enabled
+            )
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise ServiceAlreadyExistsError(
+                "Service with this URL already exists"
+            ) from exc
 
-
-def get_services():
-    return service_repository.get_all()
-
-
-def get_service(id: int):
-    existing_service = service_repository.get_by_id(id)
-
-    if existing_service is None:
-        raise ServiceNotFoundError("Service with this id not found")
-
-    return existing_service
+        raise
 
 
-def update_service(id: int, name: str, url: str, monitoring_enabled: bool):
-    existing_service = service_repository.get_by_id(id)
-    url_owner = service_repository.get_by_url(url)
-
-    if existing_service is None:
-        raise ServiceNotFoundError("Service with this id not found")
-
-    if (url_owner is not None) and (url_owner["id"] != id):
-        raise ServiceAlreadyExistsError("Service with this URL already exists")
-
-    return service_repository.update_by_id(id, name, url, monitoring_enabled)
+async def get_services():
+    async with async_session() as session:
+        return await service_repository.get_all(session)
 
 
-def delete_service(id: int):
-    existing_service = service_repository.get_by_id(id)
+async def get_service(id: int):
+    async with async_session() as session:
+        existing_service = await service_repository.get_by_id(session, id)
 
-    if existing_service is None:
-        raise ServiceNotFoundError("Service with this id not found")
+        if existing_service is None:
+            raise ServiceNotFoundError("Service with this id not found")
 
-    return service_repository.delete_by_id(id)
+        return existing_service
+
+
+async def update_service(id: int, name: str, url: str, monitoring_enabled: bool):
+    try:
+        async with async_session() as session, session.begin():
+            existing_service = await service_repository.get_by_id(session, id)
+            url_owner = await service_repository.get_by_url(session, url)
+
+            if existing_service is None:
+                raise ServiceNotFoundError("Service with this id not found")
+
+            if (url_owner is not None) and (url_owner.id != id):
+                raise ServiceAlreadyExistsError("Service with this URL already exists")
+
+            result = await service_repository.update_by_id(
+                session, id, name, url, monitoring_enabled
+            )
+
+            if result is None:
+                raise ServiceNotFoundError("Service with this id not found")
+            return result
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise ServiceAlreadyExistsError(
+                "Service with this URL already exists"
+            ) from exc
+
+        raise
+
+
+async def delete_service(id: int):
+    async with async_session() as session, session.begin():
+        existing_service = await service_repository.get_by_id(session, id)
+
+        if existing_service is None:
+            raise ServiceNotFoundError("Service with this id not found")
+
+        result = await service_repository.delete_by_id(session, id)
+
+        if result is None:
+            raise ServiceNotFoundError("Service with this id not found")
+
+        return result
 
 
 async def check_service(id: int):
-    existing_service = service_repository.get_by_id(id)
+    async with async_session() as session:
+        existing_service = await service_repository.get_by_id(session, id)
 
-    if existing_service is None:
-        raise ServiceNotFoundError("Service with this id not found")
+        if existing_service is None:
+            raise ServiceNotFoundError("Service with this id not found")
 
-    result = {"service_id": id}
-    result.update(await checker.check_service(existing_service["url"]))
+        url_service = existing_service.url
+        result = {"service_id": id}
+
+    result.update(await checker.check_service(url_service))
 
     return result
+
+
+async def get_monitored_services():
+    async with async_session() as session:
+        return await service_repository.get_monitored_services(session)
