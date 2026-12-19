@@ -2,7 +2,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database import async_session
 from app.monitoring import checker
-from app.repositories import service_repository
+from app.repositories import service_check_repository, service_repository
 
 
 class ServiceAlreadyExistsError(Exception):
@@ -102,6 +102,22 @@ async def check_service(id: int):
         result = {"service_id": id}
 
     result.update(await checker.check_service(url_service))
+
+    try:
+        async with async_session() as session, session.begin():
+            await service_check_repository.create(
+                session,
+                result["service_id"],
+                result["is_up"],
+                result["status_code"],
+                result["response_time_ms"],
+                result["error"],
+            )
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "23503":
+            raise ServiceNotFoundError("Service not found") from exc
+
+        raise
 
     return result
 
