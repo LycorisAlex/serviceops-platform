@@ -3,6 +3,11 @@ from sqlalchemy.exc import IntegrityError
 from app.database import async_session
 from app.monitoring import checker
 from app.repositories import service_check_repository, service_repository
+from app.schemas.service_check import (
+    ServiceCheckHistoryResponse,
+    ServiceCheckQuery,
+    ServiceCheckResponse,
+)
 
 
 class ServiceAlreadyExistsError(Exception):
@@ -125,3 +130,34 @@ async def check_service(id: int):
 async def get_monitored_services():
     async with async_session() as session:
         return await service_repository.get_monitored_services(session)
+
+
+async def get_service_history(
+    id: int,
+    query: ServiceCheckQuery,
+) -> ServiceCheckHistoryResponse:
+    async with async_session() as session:
+        existing_service = await service_repository.get_by_id(session, id)
+
+        if existing_service is None:
+            raise ServiceNotFoundError("Service with this id not found")
+
+        items, result_total = await service_check_repository.get_history(
+            session,
+            id,
+            query.is_up,
+            query.status_code,
+            query.checked_from,
+            query.checked_to,
+            query.sort_order,
+            query.limit,
+            query.offset,
+        )
+        result_items = [ServiceCheckResponse.model_validate(item) for item in items]
+
+        return ServiceCheckHistoryResponse(
+            total=result_total,
+            limit=query.limit,
+            offset=query.offset,
+            items=result_items,
+        )

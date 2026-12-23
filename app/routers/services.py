@@ -1,10 +1,16 @@
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.schemas.service import (
     ServiceCheck,
     ServiceCreate,
     ServiceResponse,
     ServiceUpdate,
+)
+from app.schemas.service_check import (
+    ServiceCheckHistoryResponse,
+    ServiceCheckQuery,
 )
 from app.services import service_service
 
@@ -86,6 +92,22 @@ async def delete_service(id: int):
 async def check_service(id: int):
     try:
         result = await service_service.check_service(id)
+        return result
+    except service_service.ServiceNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Service with this id not found",
+        )
+
+
+@router.get(
+    "/{id}/checks",
+    response_model=ServiceCheckHistoryResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_service_history(id: int, query: Annotated[ServiceCheckQuery, Query()]):
+    try:
+        result = await service_service.get_service_history(id, query)
         return result
     except service_service.ServiceNotFoundError:
         raise HTTPException(
