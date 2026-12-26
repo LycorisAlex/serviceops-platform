@@ -12,6 +12,10 @@ from app.schemas.service_check import (
     ServiceCheckHistoryResponse,
     ServiceCheckQuery,
 )
+from app.schemas.service_statistics import (
+    ServiceStatisticsQuery,
+    ServiceStatisticsResponse,
+)
 from app.services import service_service
 
 router = APIRouter(prefix="/services", tags=["Services"])
@@ -108,6 +112,24 @@ async def check_service(id: int):
 async def get_service_history(id: int, query: Annotated[ServiceCheckQuery, Query()]):
     try:
         result = await service_service.get_service_history(id, query)
+        return result
+    except service_service.ServiceNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Service with this id not found",
+        )
+
+
+@router.get(
+    "/{id}/statistics",
+    response_model=ServiceStatisticsResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_service_statistics(
+    id: int, query: Annotated[ServiceStatisticsQuery, Query()]
+):
+    try:
+        result = await service_service.get_service_statistics(id, query)
         return result
     except service_service.ServiceNotFoundError:
         raise HTTPException(

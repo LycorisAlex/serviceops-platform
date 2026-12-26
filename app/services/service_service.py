@@ -8,6 +8,12 @@ from app.schemas.service_check import (
     ServiceCheckQuery,
     ServiceCheckResponse,
 )
+from app.schemas.service_statistics import (
+    AvailabilityStatistics,
+    LatencyStatistics,
+    ServiceStatisticsQuery,
+    ServiceStatisticsResponse,
+)
 
 
 class ServiceAlreadyExistsError(Exception):
@@ -160,4 +166,51 @@ async def get_service_history(
             limit=query.limit,
             offset=query.offset,
             items=result_items,
+        )
+
+
+async def get_service_statistics(
+    id: int, query: ServiceStatisticsQuery
+) -> ServiceStatisticsResponse:
+    async with async_session() as session:
+        existing_service = await service_repository.get_by_id(session, id)
+
+        if existing_service is None:
+            raise ServiceNotFoundError("Service with this id not found")
+
+        result = await service_check_repository.get_statistics(
+            session,
+            id,
+            query.checked_from,
+            query.checked_to,
+        )
+
+        total_checks = result["total_checks"]
+        successful_checks = result["successful_checks"]
+        if total_checks == 0:
+            availability_percent = None
+        else:
+            availability_percent = (successful_checks / total_checks) * 100
+
+        availability = AvailabilityStatistics(
+            total_checks=result["total_checks"],
+            successful_checks=result["successful_checks"],
+            failed_checks=result["failed_checks"],
+            availability_percent=availability_percent,
+        )
+
+        latency = LatencyStatistics(
+            min_ms=result["min_ms"],
+            max_ms=result["max_ms"],
+            avg_ms=result["avg_ms"],
+            p50_ms=result["p50_ms"],
+            p95_ms=result["p95_ms"],
+            p99_ms=result["p99_ms"],
+        )
+        return ServiceStatisticsResponse(
+            service_id=id,
+            checked_from=query.checked_from,
+            checked_to=query.checked_to,
+            availability=availability,
+            latency=latency,
         )
