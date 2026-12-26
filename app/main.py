@@ -1,17 +1,22 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app.database import engine
+from app.logging_config import setup_logging
 from app.routers.services import router as services_router
 from app.workers.monitor_worker import auto_monitoring
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    print("Task started")
+    setup_logging()
     task = asyncio.create_task(auto_monitoring())
+    logger.info("Monitoring worker started")
     try:
         yield
     finally:
@@ -19,7 +24,7 @@ async def lifespan(app: FastAPI):
         try:
             await task
         except asyncio.CancelledError:
-            print("Task stopped")
+            logger.info("Monitoring worker stopped")
         finally:
             await engine.dispose()
 
